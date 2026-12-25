@@ -15,19 +15,47 @@ const MONGO_URI =
 app.use(cors());
 app.use(express.json());
 
-// Routes
-app.use('/users', userRoutes);
-app.use('/posts', postRoutes);
+let connectionPromise = null;
+
+async function connectDB() {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+  if (!connectionPromise) {
+    connectionPromise = mongoose.connect(MONGO_URI).catch((error) => {
+      connectionPromise = null;
+      throw error;
+    });
+  }
+  return connectionPromise;
+}
 
 // Health check
 app.get('/', (_req, res) => {
   res.json({ message: 'Express + Mongoose Reference API is running.' });
 });
 
+// Ensure MongoDB is connected in serverless environments before handling API routes
+async function ensureDBConnection(_req, res, next) {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    res.status(500).json({
+      message: 'Database connection failed.',
+      error: error.message,
+    });
+  }
+}
+
+// Routes
+app.use('/users', ensureDBConnection, userRoutes);
+app.use('/posts', ensureDBConnection, postRoutes);
+
 // Connect to MongoDB and start server
 async function startServer() {
   try {
-    await mongoose.connect(MONGO_URI);
+    await connectDB();
     console.log('Connected to MongoDB');
     app.listen(PORT, () => {
       console.log(`Server listening on http://localhost:${PORT}`);
