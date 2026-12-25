@@ -30,8 +30,10 @@ async function connectDB() {
   return connectionPromise;
 }
 
-// Health check
-app.get('/', (_req, res) => {
+// Mount routes at both root and /api so local dev and Vercel Services rewrites both work
+const apiRouter = express.Router();
+
+apiRouter.get('/', (_req, res) => {
   res.json({ message: 'Express + Mongoose Reference API is running.' });
 });
 
@@ -48,9 +50,11 @@ async function ensureDBConnection(_req, res, next) {
   }
 }
 
-// Routes
-app.use('/users', ensureDBConnection, userRoutes);
-app.use('/posts', ensureDBConnection, postRoutes);
+apiRouter.use('/users', ensureDBConnection, userRoutes);
+apiRouter.use('/posts', ensureDBConnection, postRoutes);
+
+app.use('/api', apiRouter);
+app.use('/', apiRouter);
 
 // Connect to MongoDB and start server
 async function startServer() {
